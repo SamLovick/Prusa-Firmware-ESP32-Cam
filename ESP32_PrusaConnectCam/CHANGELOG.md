@@ -17,6 +17,18 @@ Version format: `1.1.2-xiao-ov5640.N`, where `1.1.2` is the upstream base and
 
 ---
 
+## 1.1.2-xiao-ov5640.43 — 2026-12-05
+
+### Fixed — photo upload failed when its size was an exact multiple of 2048 bytes
+- Ported from upstream 1.1.3 (prusa3d/Prusa-Firmware-ESP32-Cam, 9 Nov 2026).
+  `SendDataToBackend()` sends a photo in `PHOTO_FRAGMENT_SIZE` (2048-byte)
+  pieces. The full-fragment test used `<`, so when the photo size was an exact
+  multiple of 2048 the last fragment was never sent (and the remainder branch
+  sends nothing for a zero remainder). The server got a short body and the log
+  showed "ERROR SEND DATA TO SERVER! INCORRECT DATA LENGTH!". Now `<=`.
+- Affects about 1 photo in 2048; the next photo was unaffected.
+- The rest of upstream 1.1.3 is not merged here.
+
 ## 1.1.2-xiao-ov5640.42 — 2026-10-30
 
 ### Fixed — default printer IP must point at the PRINTER
