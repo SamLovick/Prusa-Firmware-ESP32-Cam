@@ -88,7 +88,11 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
     client.setCACert(root_CAs);
     //client.setInsecure();
     client.setTimeout(1000);
+    /* setTimeout() above is only for reading; these limit connecting and a stalled write */
+    client.setConnectionTimeout(HOST_SOCKET_TIMEOUT);
+    client.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT);
     client.setNoDelay(true);
+    esp_task_wdt_reset();
 
     log->AddEvent(LogLevel_Verbose, F("Connecting to server..."));
 
@@ -150,15 +154,32 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         }
 
         /* sending photo. <= also sends the last fragment, when the photo size is a multiple of PHOTO_FRAGMENT_SIZE */
+        /* A slow upload may continue as long as data keeps moving: every sent fragment resets the watchdog.
+           It is given up when one write stalls for HOST_SOCKET_TIMEOUT or the photo takes over PHOTO_SEND_TIMEOUT. */
+        const unsigned long SendStartTime = millis();
+        const char *SendError = NULL;
         for (size_t i = 0; i < fbLen; i += PHOTO_FRAGMENT_SIZE) {
-          if ((i + PHOTO_FRAGMENT_SIZE) <= fbLen) {
-            sendet_data += client.write(fbBuf, PHOTO_FRAGMENT_SIZE);
-            fbBuf += PHOTO_FRAGMENT_SIZE;
-
-          } else if ((fbLen % PHOTO_FRAGMENT_SIZE) > 0) {
-            size_t remainder = fbLen % PHOTO_FRAGMENT_SIZE;
-            sendet_data += client.write(fbBuf, remainder);
+          if ((millis() - SendStartTime) > PHOTO_SEND_TIMEOUT) {
+            SendError = "PHOTO SENDING TIMEOUT!";
+            break;
           }
+
+          const size_t fragment = ((i + PHOTO_FRAGMENT_SIZE) <= fbLen) ? PHOTO_FRAGMENT_SIZE : (fbLen - i);
+          const size_t written = client.write(fbBuf, fragment);
+          sendet_data += written;
+          if (written != fragment) {
+            SendError = "PHOTO SENDING STALLED!";
+            break;
+          }
+          fbBuf += fragment;
+          esp_task_wdt_reset();
+        }
+
+        if (NULL != SendError) {
+          BackendReceivedStatus = SendError;
+          log->AddEvent(LogLevel_Error, BackendReceivedStatus + " Sent: " + String(sendet_data) + "/" + String(i_data_length) + " bytes in " + String(millis() - SendStartTime) + " ms");
+          client.stop();
+          return false;
         }
         client.println("\r\n");
 
@@ -185,15 +206,27 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
         client.stop();
         return false;
       }
-      //esp_task_wdt_reset();
+      esp_task_wdt_reset();
 
       /* read response from server */
       String response = "";
       String fullResponse = "";
       delay(10); // wait for response
       log->AddEvent(LogLevel_Verbose, F("Response:"));
+      const unsigned long ResponseStartTime = millis();
       while (client.connected()) {
-        if (client.available()) {
+        if ((millis() - ResponseStartTime) > HOST_RESPONSE_TIMEOUT) {
+          log->AddEvent(LogLevel_Warning, F("Timeout for response from server!"));
+          if (BackendReceivedStatus.length() == 0) {
+            BackendReceivedStatus = F("No response from server");
+          }
+          break;
+        }
+
+        if (client.available() <= 0) {
+          delay(1);  /* wait for data without a busy loop */
+
+        } else {
           response = client.readStringUntil('\n');
           fullResponse += response;
           log->AddEvent(LogLevel_Verbose, response.c_str());

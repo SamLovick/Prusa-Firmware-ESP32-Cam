@@ -1235,6 +1235,47 @@ String Camera::GetPhoto() {
 }
 
 /**
+   @brief Copy the last photo (EXIF header + JPEG data) to PSRAM, under the
+          frame buffer semaphore. Used by the web server, so a new photo can be
+          captured while the copy is being sent.
+   @param uint8_t ** - the copy. The caller frees it with heap_caps_free()
+   @param size_t * - length of the copy
+   @param uint32_t - maximum wait for the frame buffer semaphore [ms]
+   @return bool - true = copy created
+*/
+bool Camera::CopyPhoto(uint8_t **o_buf, size_t *o_len, uint32_t i_timeout) {
+  *o_buf = NULL;
+  *o_len = 0;
+
+  if (pdTRUE != xSemaphoreTake(frameBufferSemaphore, pdMS_TO_TICKS(i_timeout))) {
+    return false;
+  }
+
+  if ((true == CameraCaptureSuccess) && (NULL != FrameBuffer) && (NULL != FrameBuffer->buf)) {
+    /* read the length once, so the allocated and copied sizes always agree */
+    const size_t fb_len = FrameBuffer->len;
+    /* the EXIF header replaces the start of the JPEG data (up to offset) */
+    const bool exif = ((NULL != PhotoExifData.header) && (PhotoExifData.offset <= fb_len));
+    const size_t exif_len = (true == exif) ? PhotoExifData.len : 0;
+    const size_t jpeg_offset = (true == exif) ? PhotoExifData.offset : 0;
+    const size_t len = exif_len + fb_len - jpeg_offset;
+
+    uint8_t *buf = (fb_len > 0) ? (uint8_t *)heap_caps_malloc(len, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
+    if (NULL != buf) {
+      if (true == exif) {
+        memcpy(buf, PhotoExifData.header, exif_len);
+      }
+      memcpy(buf + exif_len, FrameBuffer->buf + jpeg_offset, fb_len - jpeg_offset);
+      *o_buf = buf;
+      *o_len = len;
+    }
+  }
+
+  xSemaphoreGive(frameBufferSemaphore);
+  return (NULL != *o_buf);
+}
+
+/**
    @brief Get Photo Frame Buffer
    @param none
    @return camera_fb_t* - photo frame buffer

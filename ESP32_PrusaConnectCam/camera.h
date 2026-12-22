@@ -134,6 +134,7 @@ public:
   void CopyPhoto(char*, int, int);
   int GetPhotoSize();
   String GetPhoto();
+  bool CopyPhoto(uint8_t **, size_t *, uint32_t);
   camera_fb_t *GetPhotoFb();
   camera_fb_t* GetPhotoFbDuplicate();
   PhotoExifData_t * GetPhotoExifData();

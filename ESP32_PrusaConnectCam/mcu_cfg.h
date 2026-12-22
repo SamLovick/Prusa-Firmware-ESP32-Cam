@@ -30,7 +30,7 @@
    firmware. Track local modifications with FW_VARIANT_VERSION and CHANGELOG.md. */
 #define SW_VERSION                  "1.1.2"                 ///< upstream base SW version (from GitHub)
 #define FW_VARIANT                  "XIAO ESP32-S3 + OV5640" ///< hardware/feature variant name
-#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.45"  ///< variant version - bump on every change, see CHANGELOG.md
+#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.46"  ///< variant version - bump on every change, see CHANGELOG.md
 #define SW_BUILD                    __DATE__ " " __TIME__   ///< build number
 #define CONSOLE_VERBOSE_DEBUG       false                   ///< enable/disable verbose debug log level for console
 #define DEVICE_HOSTNAME             "Prusa-ESP32cam"        ///< device hostname
@@ -73,8 +73,13 @@
 #define SERIAL_PORT_SPEED           115200                  ///< baud rate 
 #define WDG_TIMEOUT                 40000                   ///< wdg timeout [second]
 #define PHOTO_FRAGMENT_SIZE         2048                    ///< photo fragmentation size [bytes]
+#define HOST_SOCKET_TIMEOUT         10000                   ///< give up when connecting to, or one write to, Prusa Connect makes no progress for this long [ms]. Must be well below WDG_TIMEOUT
+#define TLS_HANDSHAKE_TIMEOUT       12                      ///< TLS handshake limit [s]. The core default is 120 s, longer than WDG_TIMEOUT
+#define PHOTO_SEND_TIMEOUT          60000                   ///< give up on a photo that takes longer than this to send [ms]. May exceed WDG_TIMEOUT: progress resets the watchdog
+#define HOST_RESPONSE_TIMEOUT       10000                   ///< maximum wait for the reply from Prusa Connect [ms]
 #define LOOP_DELAY                  100                     ///< loop delay [ms]
 #define WIFI_CLIENT_WAIT_CON        false                   ///< wait for connecting to WiFi network
+#define WEB_PHOTO_COPY_TIMEOUT      2000                    ///< maximum wait for the copy of the photo for the web server, while a photo is being captured [ms]
 #define WEB_CACHE_INTERVAL          86400                   ///< cache interval for browser [s] 86400s = 24h
 
 /* --------------- OTA UPDATE CFG  --------------*/
@@ -158,8 +163,7 @@
 /* ----------------- NTP CFG --------------------*/
 #define NTP_SERVER_1                "pool.ntp.org"          ///< NTP server
 #define NTP_SERVER_2                "time.nist.gov"         ///< NTP server
-#define NTP_GTM_OFFSET_SEC          0                       ///< GMT offset in seconds. 0 = UTC. 3600 = GMT+1
-#define NTP_DAYLIGHT_OFFSET_SEC     0                       ///< daylight offset in seconds. 0 = no daylight saving time. 3600 = +1 hour
+#define NTP_TIMEZONE                "UTC0" ///< POSIX time zone for file names, photo EXIF time and logs. "UTC0" = UTC, "AEST-10AEDT,M10.1.0,M4.1.0/3" = Melbourne incl. daylight saving
 
 /* ------------------ EXIF CFG ------------------*/
 #define CAMERA_MAKE                 "OmniVision"            ///< Camera make string

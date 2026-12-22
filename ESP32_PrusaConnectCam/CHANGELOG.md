@@ -17,6 +17,42 @@ Version format: `1.1.2-xiao-ov5640.N`, where `1.1.2` is the upstream base and
 
 ---
 
+## 1.1.2-xiao-ov5640.46 — 2026-12-22
+
+### Fixed — camera could crash while sending `/saved-photo.jpg`
+- The reply was sent in pieces straight from the live frame buffer, re-reading
+  the photo length each time. If a new photo arrived in between, the lengths no
+  longer matched, and with a smaller new photo the camera read past the end of
+  the buffer. Seen on .45 (22 Dec 2026, restart with "exception/panic"); the
+  code is the same in .44 and earlier. The camera's own web page loads this
+  photo too.
+- The photo (EXIF + JPEG) is now copied to PSRAM under the frame buffer lock
+  and sent from that copy, which is freed with the reply. Based on upstream
+  commit 0109e99 (1.1.4). If the camera is busy for more than
+  `WEB_PHOTO_COPY_TIMEOUT` (2 s) the reply is 503 "try again".
+- The route also no longer clears the "photo sending" flag, which could let a
+  new capture replace a photo while it was being uploaded to Prusa Connect.
+
+### Fixed — a slow upload could restart the camera
+- Sending a photo had no time limit of its own, but the task watchdog restarts
+  the camera after 40 s (`WDG_TIMEOUT`). Uploads take about 21 s with the
+  larger (330 KB) photos seen on .45, so a pause of about 20 s was enough.
+- An upload may now continue while data keeps moving; each sent fragment resets
+  the watchdog. It is given up when nothing moves for 10 s
+  (`HOST_SOCKET_TIMEOUT`) or after 60 s in total (`PHOTO_SEND_TIMEOUT`). The
+  status is then "PHOTO SENDING STALLED!" or "PHOTO SENDING TIMEOUT!", the
+  next photo is tried as usual, and the photo still goes into the timelapse.
+- The TLS handshake is limited to 12 s and the wait for the reply to 10 s.
+- Upstream 1.1.4 (6eb08ef) uses a fixed 20 s limit instead, which would cancel
+  normal uploads on this camera.
+
+### Changed — local time instead of UTC
+- New `NTP_TIMEZONE` in `mcu_cfg.h` (POSIX time zone, daylight saving is
+  automatic) replaces `NTP_GTM_OFFSET_SEC` and `NTP_DAYLIGHT_OFFSET_SEC`.
+  Melbourne is `AEST-10AEDT,M10.1.0,M4.1.0/3`; `UTC0` gives the old behaviour.
+- It applies to timelapse and photo file names, the EXIF time in photos and the
+  log. Files already on the card keep their UTC names.
+
 ## 1.1.2-xiao-ov5640.45 — 2026-12-22
 
 ### Changed — run cooler inside the enclosed printer
