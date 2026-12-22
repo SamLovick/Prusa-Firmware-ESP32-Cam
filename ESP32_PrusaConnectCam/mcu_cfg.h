@@ -81,7 +81,8 @@
 #define HOST_SOCKET_TIMEOUT         10000                   ///< give up when connecting to, or one write to, Prusa Connect makes no progress for this long [ms]. Must be well below WDG_TIMEOUT
 #define TLS_HANDSHAKE_TIMEOUT       12                      ///< TLS handshake limit [s]. The core default is 120 s, longer than WDG_TIMEOUT
 #define PHOTO_SEND_TIMEOUT          60000                   ///< give up on a photo that takes longer than this to send [ms]. May exceed WDG_TIMEOUT: progress resets the watchdog
-#define HOST_RESPONSE_TIMEOUT       10000                   ///< maximum wait for the reply from Prusa Connect [ms]
+#define HOST_RESPONSE_TIMEOUT       20000                   ///< maximum wait for the reply from Prusa Connect [ms]. Must be well below WDG_TIMEOUT
+#define HOST_RESPONSE_SLOW          5000                    ///< log how long the reply took when it is slower than this [ms]
 #define LOOP_DELAY                  100                     ///< loop delay [ms]
 #define WIFI_CLIENT_WAIT_CON        false                   ///< wait for connecting to WiFi network
 #define WEB_PHOTO_COPY_TIMEOUT      2000                    ///< maximum wait for the copy of the photo for the web server, while a photo is being captured [ms]
@@ -204,10 +205,12 @@
 #define PRUSALINK_AUTO_TIMELAPSE    true                    ///< default state of auto start/stop timelapse on print
 #define PRUSALINK_TIMELAPSE_WAIT    true                    ///< start the auto timelapse when printing really starts. false = as soon as the job starts (homing, levelling, heating)
 #define ENABLE_AUTOFOCUS_ON_PRINT   true                    ///< focus the camera when printing really starts (needs PrusaLink and an OV5640)
-#define PRINT_START_MIN_NOZZLE_TEMP 190                     ///< a lower nozzle target is taken as bed levelling or preheating [C]
-#define PRINT_START_FOCUS_DELAY_MS  (90 * 1000UL)           ///< focus after the nozzle has been at its target for this long: heating is done, X beam out of the way [ms]
-#define PRINT_START_RECORD_DELAY_MS (120 * 1000UL)          ///< start recording after this long; later than the focus, so the first frame is sharp [ms]
-#define PRINT_START_MAX_WAIT_MS     (20 * 60 * 1000UL)      ///< start recording anyway this long after the job started [ms]
+#define PRINT_START_MIN_LEVEL_TEMP  150                     ///< printing starts when the nozzle target goes above all earlier ones in the job, which must be at least this [C]
+#define PRINT_START_IGNORE_MS       (15 * 1000UL)           ///< ignore the nozzle target this long after the job started: it can be left over from preheating [ms]
+#define PRINT_START_MIN_NOZZLE_TEMP 190                     ///< camera restarted during a print: a nozzle target from here up is taken as printing [C]
+#define PRINT_START_FOCUS_DELAY_MS  (30 * 1000UL)           ///< focus this long after the nozzle reached its printing temperature, when the X beam is out of the way [ms]
+#define PRINT_START_RECORD_DELAY_MS (50 * 1000UL)           ///< start recording after this long; later than the focus, so the first frame is sharp [ms]
+#define PRINT_START_MAX_WAIT_MS     (60 * 60 * 1000UL)      ///< no printing temperature seen: focus and record anyway this long after the job started [ms]
 
 /* ---------------- FACTORY CFG  ----------------*/
 #define FACTORY_CFG_PHOTO_REFRESH_INTERVAL    30                ///< in the second

@@ -233,6 +233,9 @@ bool PrusaConnect::SendDataToBackend(String *i_data, int i_data_length, String i
 
           if (response.startsWith("HTTP/1.1")) {
             int httpCode = response.substring(9, 12).toInt();
+            if ((millis() - ResponseStartTime) > HOST_RESPONSE_SLOW) {
+              log->AddEvent(LogLevel_Warning, "Slow reply from server: " + String(millis() - ResponseStartTime) + " ms, code " + String(httpCode));
+            }
             BackendReceivedStatus = i_type;
             BackendReceivedStatus += ": ";
             BackendReceivedStatus += ProcessHttpResponseCode(httpCode);

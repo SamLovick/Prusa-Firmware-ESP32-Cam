@@ -125,26 +125,33 @@ static void PrusaLink_HandleState(const String &state) {
 /**
    @brief Work out when the printer has really started printing, then focus the
           camera and start the timelapse. PrusaLink reports PRINTING from the
-          moment a job starts, but during homing and heating the X beam can be
-          right in front of the camera. The signal is the nozzle: at its target
-          temperature, with an unchanged target of at least
-          PRINT_START_MIN_NOZZLE_TEMP. Bed levelling normally uses a lower
-          target; if a filament levels hotter than that, the camera focuses
-          again when the target rises to the printing temperature.
-          After a camera restart in the middle of a print it all runs again.
+          moment a job starts, but during homing, heat soaking, bed levelling
+          and heating the X beam can be right in front of the camera.
+          The signal is the nozzle target. A Core One job sets the levelling
+          temperature, an idle temperature while the bed soaks, the levelling
+          temperature again, and then the printing temperature: the first target
+          above all the earlier ones. Both delays count from the moment the
+          nozzle reaches it. The levelling temperature itself doesn't matter
+          (170 C for PLA and PETG, 25 C below printing for PC and PA).
+          If the camera restarts in the middle of a print, there is no rise to
+          see: then a hot nozzle is enough.
 */
 static void PrusaLink_HandlePrintStart(const String &state, float temp, float target) {
+  static bool seenIdle = false;       /* false until the printer was seen not printing: camera restarted during a print */
   static bool active = false;
   static uint32_t activeSinceMs = 0;
+  static float maxTarget = 0;         /* highest nozzle target seen in this job */
+  static bool heatingForPrint = false;
   static bool timing = false;
   static uint32_t hotSinceMs = 0;
-  static float hotTarget = 0;
   static bool focusDone = false;
-  static float focusTarget = 0;
   static bool recordDone = false;
 
   if (false == StateIsActive(state)) {  /* no print: get ready for the next one */
+    seenIdle = true;
     active = false;
+    maxTarget = 0;
+    heatingForPrint = false;
     timing = false;
     focusDone = false;
     recordDone = false;
@@ -153,22 +160,34 @@ static void PrusaLink_HandlePrintStart(const String &state, float temp, float ta
   if (false == active) {
     active = true;
     activeSinceMs = millis();
+    heatingForPrint = (false == seenIdle) && (target >= PRINT_START_MIN_NOZZLE_TEMP);
   }
 
-  const bool hot = (state == F("PRINTING")) && (target >= PRINT_START_MIN_NOZZLE_TEMP) && (temp >= (target - 5.0f));
+  /* The first seconds are skipped: the target can still be the one from preheating by hand. */
+  if (((millis() - activeSinceMs) >= PRINT_START_IGNORE_MS) && (target > maxTarget)) {
+    if (maxTarget >= PRINT_START_MIN_LEVEL_TEMP) {  /* from levelling to printing, or a hotter later layer */
+      heatingForPrint = true;
+      timing = false;
+      focusDone = false;
+    }
+    maxTarget = target;
+    SystemLog.AddEvent(LogLevel_Info, F("[PrusaLink] Highest nozzle target in this job: "), String(target, 0));
+  }
+
+  const bool hot = (true == heatingForPrint) && (state == F("PRINTING")) && (target > 0) && (temp >= (target - 5.0f));
   if (false == hot) {
     timing = false;
-  } else if ((false == timing) || (target != hotTarget)) {
+  } else if (false == timing) {
     timing = true;
-    hotTarget = target;
     hotSinceMs = millis();
   }
   const uint32_t hotMs = (true == timing) ? (millis() - hotSinceMs) : 0;
+  /* for printers or filaments without such a target */
+  const bool waitedLong = ((millis() - activeSinceMs) >= PRINT_START_MAX_WAIT_MS);
 
 #if (true == ENABLE_AUTOFOCUS_ON_PRINT) && (defined(ENABLE_OV5640_AUTOFOCUS) && (true == ENABLE_OV5640_AUTOFOCUS))
-  if ((hotMs >= PRINT_START_FOCUS_DELAY_MS) && ((false == focusDone) || (target > focusTarget))) {
+  if ((false == focusDone) && ((hotMs >= PRINT_START_FOCUS_DELAY_MS) || ((true == waitedLong) && (false == heatingForPrint)))) {
     focusDone = true;
-    focusTarget = target;
     if (true == OV5640_AfAvailable()) {
       SystemLog.AddEvent(LogLevel_Info, F("[PrusaLink] Printing under way - focusing the camera"));
       if (false == OV5640_AfSingle()) {
@@ -179,8 +198,7 @@ static void PrusaLink_HandlePrintStart(const String &state, float temp, float ta
 #endif
 
 #if (true == PRUSALINK_TIMELAPSE_WAIT) && (defined(ENABLE_TIMELAPSE_VIDEO) && (true == ENABLE_TIMELAPSE_VIDEO))
-  /* the second limit is for printers or filaments without a usable nozzle temperature */
-  if ((false == recordDone) && ((hotMs >= PRINT_START_RECORD_DELAY_MS) || ((millis() - activeSinceMs) >= PRINT_START_MAX_WAIT_MS))) {
+  if ((false == recordDone) && ((hotMs >= PRINT_START_RECORD_DELAY_MS) || (true == waitedLong))) {
     recordDone = true;
     if (true == autoTimelapseEnabled) {
       PrusaLink_StartTimelapse();

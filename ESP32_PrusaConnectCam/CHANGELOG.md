@@ -26,14 +26,22 @@ First version published as a GitHub release (.49 was not used).
   with several minutes of homing, bed levelling and heating, partly with the X
   beam right in front of the camera. The lens was also unfocused after every
   camera start until Autofocus was pressed.
-- The camera now waits until the nozzle has been at its printing temperature
-  (190 C or more): it focuses after 90 s and starts recording after 2 minutes.
-  The time restarts if the target changes, as it does after bed levelling. If a
-  filament levels at 190 C or more, it focuses again at the printing temperature.
-- If no usable nozzle temperature is reported, recording starts 20 minutes after
-  the job. After a camera restart in the middle of a print, both run again.
+- The camera now waits for the printing temperature: the first nozzle target
+  above all earlier ones in the job (levelling and idle). It focuses 30 s after
+  the nozzle gets there and starts recording after 50 s. Heat soaking and
+  levelling can take up to an hour.
+- If that never comes, both happen 60 minutes after the job started. After a
+  camera restart in the middle of a print, a hot nozzle is enough.
 - Settings: `PRUSALINK_TIMELAPSE_WAIT`, `ENABLE_AUTOFOCUS_ON_PRINT` and
   `PRINT_START_*`. The Autofocus and Start TL video buttons work as before.
+
+### Fixed — "Autofocus command failed" although it worked
+- The sensor acknowledges the command only when it has finished focusing, which
+  can take longer than the 500 ms the firmware waits.
+
+### Changed — late replies from Prusa Connect
+- The camera waits up to 20 s (was 10 s) for the reply to a photo, and logs how
+  long it took when that is over 5 s.
 
 ### Changed — the photo on the web page refreshes itself
 - It was loaded once, when the page opened, so an open page kept showing an old
