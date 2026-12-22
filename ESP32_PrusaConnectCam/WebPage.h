@@ -43,6 +43,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 				setActive(defaultLink);
 			});
 			afStatus();
+			setTimeout(photoRefresh, 30000);
 			tlStatus();
 			plStatus();
 			plConfig();
@@ -1337,6 +1338,17 @@ function camLoad() {
 	};
 	xhr.open('GET', '/cam_load', true);
 	xhr.send();
+}
+
+/* Load the newest photo every 30 s while the page is visible. It is loaded in the
+   background first, so a failed or slow reply leaves the current photo in place. */
+function photoRefresh() {
+	setTimeout(photoRefresh, 30000);
+	var img = document.getElementById('photo');
+	if (!img || document.hidden) { return; }
+	var next = new Image();
+	next.onload = function() { img.src = next.src; };
+	next.src = 'saved-photo.jpg?t=' + Date.now();
 }
 
 var tlTimer = null;

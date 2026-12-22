@@ -17,6 +17,30 @@ Version format: `1.1.2-xiao-ov5640.N`, where `1.1.2` is the upstream base and
 
 ---
 
+## 1.1.2-xiao-ov5640.50 — 2026-12-22
+
+First version published as a GitHub release (.49 was not used).
+
+### Changed — focus and start the timelapse when printing really starts
+- PrusaLink reports a print from the moment the job starts, so recordings began
+  with several minutes of homing, bed levelling and heating, partly with the X
+  beam right in front of the camera. The lens was also unfocused after every
+  camera start until Autofocus was pressed.
+- The camera now waits until the nozzle has been at its printing temperature
+  (190 C or more): it focuses after 90 s and starts recording after 2 minutes.
+  The time restarts if the target changes, as it does after bed levelling. If a
+  filament levels at 190 C or more, it focuses again at the printing temperature.
+- If no usable nozzle temperature is reported, recording starts 20 minutes after
+  the job. After a camera restart in the middle of a print, both run again.
+- Settings: `PRUSALINK_TIMELAPSE_WAIT`, `ENABLE_AUTOFOCUS_ON_PRINT` and
+  `PRINT_START_*`. The Autofocus and Start TL video buttons work as before.
+
+### Changed — the photo on the web page refreshes itself
+- It was loaded once, when the page opened, so an open page kept showing an old
+  photo. It is now reloaded every 30 s while the page is visible.
+
+---
+
 ## 1.1.2-xiao-ov5640.48 — 2026-12-22
 
 ### Fixed — timelapse frame count on the web page did not update

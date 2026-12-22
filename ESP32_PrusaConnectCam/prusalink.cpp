@@ -17,6 +17,7 @@
 #include "log.h"
 #include "camera.h"
 #include "avi.h"
+#include "ov5640_af.h"
 #include "cfg.h"
 
 static String currentState = F("unknown");
@@ -106,7 +107,7 @@ static void PrusaLink_HandleState(const String &state) {
 
   if ((true == printing) && (false == wasPrinting)) {
     SystemLog.AddEvent(LogLevel_Info, F("[PrusaLink] Printer state -> "), state);
-#if (defined(ENABLE_TIMELAPSE_VIDEO) && (true == ENABLE_TIMELAPSE_VIDEO))
+#if (false == PRUSALINK_TIMELAPSE_WAIT) && (defined(ENABLE_TIMELAPSE_VIDEO) && (true == ENABLE_TIMELAPSE_VIDEO))
     if (true == autoTimelapseEnabled) {
       PrusaLink_StartTimelapse();
     }
@@ -119,6 +120,73 @@ static void PrusaLink_HandleState(const String &state) {
   }
 
   wasPrinting = printing;
+}
+
+/**
+   @brief Work out when the printer has really started printing, then focus the
+          camera and start the timelapse. PrusaLink reports PRINTING from the
+          moment a job starts, but during homing and heating the X beam can be
+          right in front of the camera. The signal is the nozzle: at its target
+          temperature, with an unchanged target of at least
+          PRINT_START_MIN_NOZZLE_TEMP. Bed levelling normally uses a lower
+          target; if a filament levels hotter than that, the camera focuses
+          again when the target rises to the printing temperature.
+          After a camera restart in the middle of a print it all runs again.
+*/
+static void PrusaLink_HandlePrintStart(const String &state, float temp, float target) {
+  static bool active = false;
+  static uint32_t activeSinceMs = 0;
+  static bool timing = false;
+  static uint32_t hotSinceMs = 0;
+  static float hotTarget = 0;
+  static bool focusDone = false;
+  static float focusTarget = 0;
+  static bool recordDone = false;
+
+  if (false == StateIsActive(state)) {  /* no print: get ready for the next one */
+    active = false;
+    timing = false;
+    focusDone = false;
+    recordDone = false;
+    return;
+  }
+  if (false == active) {
+    active = true;
+    activeSinceMs = millis();
+  }
+
+  const bool hot = (state == F("PRINTING")) && (target >= PRINT_START_MIN_NOZZLE_TEMP) && (temp >= (target - 5.0f));
+  if (false == hot) {
+    timing = false;
+  } else if ((false == timing) || (target != hotTarget)) {
+    timing = true;
+    hotTarget = target;
+    hotSinceMs = millis();
+  }
+  const uint32_t hotMs = (true == timing) ? (millis() - hotSinceMs) : 0;
+
+#if (true == ENABLE_AUTOFOCUS_ON_PRINT) && (defined(ENABLE_OV5640_AUTOFOCUS) && (true == ENABLE_OV5640_AUTOFOCUS))
+  if ((hotMs >= PRINT_START_FOCUS_DELAY_MS) && ((false == focusDone) || (target > focusTarget))) {
+    focusDone = true;
+    focusTarget = target;
+    if (true == OV5640_AfAvailable()) {
+      SystemLog.AddEvent(LogLevel_Info, F("[PrusaLink] Printing under way - focusing the camera"));
+      if (false == OV5640_AfSingle()) {
+        SystemLog.AddEvent(LogLevel_Warning, F("[PrusaLink] Autofocus command failed"));
+      }
+    }
+  }
+#endif
+
+#if (true == PRUSALINK_TIMELAPSE_WAIT) && (defined(ENABLE_TIMELAPSE_VIDEO) && (true == ENABLE_TIMELAPSE_VIDEO))
+  /* the second limit is for printers or filaments without a usable nozzle temperature */
+  if ((false == recordDone) && ((hotMs >= PRINT_START_RECORD_DELAY_MS) || ((millis() - activeSinceMs) >= PRINT_START_MAX_WAIT_MS))) {
+    recordDone = true;
+    if (true == autoTimelapseEnabled) {
+      PrusaLink_StartTimelapse();
+    }
+  }
+#endif
 }
 
 /**
@@ -168,6 +236,7 @@ void PrusaLink_Poll() {
       const char *st = doc["printer"]["state"] | "UNKNOWN";
       currentState = String(st);
       PrusaLink_HandleState(currentState);
+      PrusaLink_HandlePrintStart(currentState, doc["printer"]["temp_nozzle"] | 0.0f, doc["printer"]["target_nozzle"] | 0.0f);
     }
   } else if (code == 401 || code == 403) {
     currentState = F("auth failed");

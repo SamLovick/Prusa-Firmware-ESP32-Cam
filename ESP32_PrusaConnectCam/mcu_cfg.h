@@ -30,7 +30,7 @@
    firmware. Track local modifications with FW_VARIANT_VERSION and CHANGELOG.md. */
 #define SW_VERSION                  "1.1.2"                 ///< upstream base SW version (from GitHub)
 #define FW_VARIANT                  "XIAO ESP32-S3 + OV5640" ///< hardware/feature variant name
-#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.48"  ///< variant version - bump on every change, see CHANGELOG.md
+#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.50"  ///< variant version - bump on every change, see CHANGELOG.md
 #define SW_BUILD                    __DATE__ " " __TIME__   ///< build number
 #define CONSOLE_VERBOSE_DEBUG       false                   ///< enable/disable verbose debug log level for console
 #define DEVICE_HOSTNAME             "Prusa-ESP32cam"        ///< device hostname
@@ -202,6 +202,12 @@
 #define PRUSALINK_POLL_INTERVAL_S   10                      ///< poll interval [s]
 #define PRUSALINK_HTTP_TIMEOUT_MS   4000                    ///< HTTP request timeout [ms]
 #define PRUSALINK_AUTO_TIMELAPSE    true                    ///< default state of auto start/stop timelapse on print
+#define PRUSALINK_TIMELAPSE_WAIT    true                    ///< start the auto timelapse when printing really starts. false = as soon as the job starts (homing, levelling, heating)
+#define ENABLE_AUTOFOCUS_ON_PRINT   true                    ///< focus the camera when printing really starts (needs PrusaLink and an OV5640)
+#define PRINT_START_MIN_NOZZLE_TEMP 190                     ///< a lower nozzle target is taken as bed levelling or preheating [C]
+#define PRINT_START_FOCUS_DELAY_MS  (90 * 1000UL)           ///< focus after the nozzle has been at its target for this long: heating is done, X beam out of the way [ms]
+#define PRINT_START_RECORD_DELAY_MS (120 * 1000UL)          ///< start recording after this long; later than the focus, so the first frame is sharp [ms]
+#define PRINT_START_MAX_WAIT_MS     (20 * 60 * 1000UL)      ///< start recording anyway this long after the job started [ms]
 
 /* ---------------- FACTORY CFG  ----------------*/
 #define FACTORY_CFG_PHOTO_REFRESH_INTERVAL    30                ///< in the second
