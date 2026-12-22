@@ -32,6 +32,7 @@ WiFiMngt::WiFiMngt(Configuration *i_conf, Logs *i_log, Camera *i_cam) {
 
   NtpFirstSync = false;
   StartStaWdg = false;
+  AppliedPowerSave = WIFI_PS_MAX_MODEM;  /* "not applied yet" */
 }
 
 /**
@@ -115,7 +116,7 @@ void WiFiMngt::Init() {
   }
   log->AddEvent(LogLevel_Info, "WiFi MAC: " + WiFi.macAddress());
 
-  esp_wifi_set_ps(WIFI_PS_NONE);
+  ApplyRadioPower(true);  /* modem sleep / TX power, see POWER / HEAT CFG */
   WiFi.setHostname(DEVICE_HOSTNAME);
   FirstConnected = false;
   //WiFi.setTxPower(WIFI_POWER_18_5dBm);
@@ -168,7 +169,7 @@ void WiFiMngt::WifiManagement() {
       if (WiFi.softAPgetStationNum() == 0) {
         log->AddEvent(LogLevel_Info, F("Disable service AP mode"));
         WiFi.mode(WIFI_STA);
-        esp_wifi_set_ps(WIFI_PS_NONE);
+        ApplyRadioPower(true);  /* service AP gone: modem sleep may start now */
         WiFiStaConnect();
         //WiFi.begin(WifiSsid, WifiPassword);
         WiFiMode = F("Client");
@@ -192,6 +193,65 @@ void WiFiMngt::WifiManagement() {
   if ((true == config->CheckActifeWifiCfgFlag()) && (false == NtpFirstSync) && (WL_CONNECTED == WiFi.status())) {
     SyncNtpTime();
   }
+
+  /* re-check modem sleep (service AP, stream, firmware update) and TX power */
+  ApplyRadioPower(false);
+}
+
+/**
+   @brief Wi-Fi power-save mode wanted right now. Modem sleep only in
+          client-only mode, and not while the service AP (it must stay awake
+          for its clients), the live stream (full throughput) or a firmware
+          update is running. See WIFI_MODEM_SLEEP in mcu_cfg.h.
+   @param none
+   @return wifi_ps_type_t
+*/
+wifi_ps_type_t WiFiMngt::GetWantedPowerSave() {
+#if (true == WIFI_MODEM_SLEEP)
+  if (WIFI_STA != WiFi.getMode()) {
+    return WIFI_PS_NONE;
+  }
+  if ((true == cam->GetStreamStatus()) || (true == FirmwareUpdate.Processing)) {
+    return WIFI_PS_NONE;
+  }
+  return WIFI_PS_MIN_MODEM;
+#else
+  return WIFI_PS_NONE;
+#endif
+}
+
+/**
+   @brief Apply the Wi-Fi power-save mode and the TX power limit (POWER / HEAT
+          CFG in mcu_cfg.h). Cheap to call often: it only changes something
+          when the wanted state differs from the applied one.
+   @param bool - true = apply even if unchanged (after a mode change / connect)
+   @return none
+*/
+void WiFiMngt::ApplyRadioPower(bool i_force) {
+  wifi_ps_type_t ps = GetWantedPowerSave();
+  if ((true == i_force) || (ps != AppliedPowerSave)) {
+    if (true == WiFi.setSleep(ps)) {
+      if (ps != AppliedPowerSave) {
+        log->AddEvent(LogLevel_Info, F("Wi-Fi power save: "), String((WIFI_PS_NONE == ps) ? "off (radio always awake)" : "modem sleep"));
+      }
+      AppliedPowerSave = ps;
+    } else {
+      log->AddEvent(LogLevel_Warning, F("Wi-Fi power save: setting failed"));
+    }
+  }
+
+#if (true == WIFI_TX_POWER_LIMIT)
+  if (WIFI_OFF != WiFi.getMode()) {
+    wifi_power_t now = WiFi.getTxPower();
+    if (now > WIFI_TX_POWER_LEVEL) {
+      if (true == WiFi.setTxPower(WIFI_TX_POWER_LEVEL)) {
+        log->AddEvent((true == i_force) ? LogLevel_Info : LogLevel_Verbose, F("Wi-Fi TX power limited: "), TranslateTxPower(now) + " -> " + TranslateTxPower(WiFi.getTxPower()));
+      } else {
+        log->AddEvent(LogLevel_Warning, F("Wi-Fi TX power: setting failed"));
+      }
+    }
+  }
+#endif
 }
 
 /**
@@ -268,7 +328,7 @@ void WiFiMngt::WiFiStaConnect() {
       WiFi.begin(WifiSsid, WifiPassword, 0, WiFiStaNetworkBssid);
       log->AddEvent(LogLevel_Info, F("Connecting to STA BSSID"));
     }
-    WiFi.setSleep(false);
+    ApplyRadioPower(true);  /* was WiFi.setSleep(false); see POWER / HEAT CFG */
     WiFi.setAutoReconnect(true);
   }
 }

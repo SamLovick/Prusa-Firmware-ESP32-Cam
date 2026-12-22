@@ -30,7 +30,7 @@
    firmware. Track local modifications with FW_VARIANT_VERSION and CHANGELOG.md. */
 #define SW_VERSION                  "1.1.2"                 ///< upstream base SW version (from GitHub)
 #define FW_VARIANT                  "XIAO ESP32-S3 + OV5640" ///< hardware/feature variant name
-#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.44"  ///< variant version - bump on every change, see CHANGELOG.md
+#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.45"  ///< variant version - bump on every change, see CHANGELOG.md
 #define SW_BUILD                    __DATE__ " " __TIME__   ///< build number
 #define CONSOLE_VERBOSE_DEBUG       false                   ///< enable/disable verbose debug log level for console
 #define DEVICE_HOSTNAME             "Prusa-ESP32cam"        ///< device hostname
@@ -133,6 +133,16 @@
 /* ----------------- WiFi CFG -------------------*/
 #define WIFI_STA_WDG_TIMEOUT        30000                   ///< STA watchdog timeout [ms]
 #define WIFI_DISABLE_UNENCRYPTED_STA_PASS_CHECK false       ///< enable/disable WEP/WPA/WPA2/... encryption for STA mode . for the wifi network without encryption set to false
+
+/* -------------- POWER / HEAT CFG --------------
+   The camera sits inside the enclosed printer, so these cut the heat the
+   ESP32-S3 makes itself. Each switch is independent: set it to false to get
+   the behaviour of .44 and earlier back. */
+#define WIFI_MODEM_SLEEP            true                    ///< Wi-Fi modem sleep (WIFI_PS_MIN_MODEM) in client-only mode. Kept off while the service AP, the live stream or a firmware update runs. false = radio always awake (WIFI_PS_NONE)
+#define WIFI_TX_POWER_LIMIT         true                    ///< limit the Wi-Fi transmit power to WIFI_TX_POWER_LEVEL. false = core default (about 20 dBm)
+#define WIFI_TX_POWER_LEVEL         WIFI_POWER_11dBm        ///< Wi-Fi TX power limit (wifi_power_t). 11 dBm is about 9 dB below the default; pick a higher step if the link gets weak
+#define CPU_FREQ_LIMIT              true                    ///< run the CPU at CPU_FREQ_MHZ instead of the board default (240 MHz)
+#define CPU_FREQ_MHZ                160                     ///< CPU clock [MHz]: 240, 160 or 80 (Wi-Fi needs at least 80)
 
 /* --------- FORCED STA CREDENTIALS (no AP boot) ---------
    When enabled, the module always boots straight into WiFi client (STA)

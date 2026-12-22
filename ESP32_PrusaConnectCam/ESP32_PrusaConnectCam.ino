@@ -61,6 +61,16 @@ void setup() {
   Serial.println(F(")"));
   Serial.print(F("Build: "));
   Serial.println(SW_BUILD);
+
+#if (true == CPU_FREQ_LIMIT)
+  /* lower CPU clock = less heat inside the printer (POWER / HEAT CFG) */
+  if (true == setCpuFrequencyMhz(CPU_FREQ_MHZ)) {
+    Serial.print(F("CPU clock set to MHz: "));
+  } else {
+    Serial.print(F("CPU clock change failed, running at MHz: "));
+  }
+  Serial.println(getCpuFrequencyMhz());
+#endif
 #if (CONSOLE_VERBOSE_DEBUG == true)
   Serial.setDebugOutput(true);
 #endif

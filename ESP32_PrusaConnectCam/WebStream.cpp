@@ -11,6 +11,7 @@
    @bug: no know bug
 */
 #include "WebStream.h"
+#include "wifi_mngt.h"
 
 #define PART_BOUNDARY "123456789000000000000987654321"                                          ///< Must be unique for each stream
 static const char *STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;   ///< content type for stream
@@ -171,6 +172,7 @@ AsyncJpegStreamResponse::AsyncJpegStreamResponse(Camera *i_cam, Logs *i_log) {
   camera = i_cam;
   log = i_log;
   camera->SetStreamStatus(true);
+  SystemWifiMngt.ApplyRadioPower(false);  /* stream on: radio stays awake */
 }
 
 /**
@@ -180,6 +182,7 @@ AsyncJpegStreamResponse::AsyncJpegStreamResponse(Camera *i_cam, Logs *i_log) {
 AsyncJpegStreamResponse::~AsyncJpegStreamResponse() {
   camera->SetStreamStatus(false);
   camera->CaptureReturnFrameBuffer();
+  SystemWifiMngt.ApplyRadioPower(false);  /* stream off: modem sleep may resume */
 }
 
 /**

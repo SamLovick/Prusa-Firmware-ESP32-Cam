@@ -85,6 +85,9 @@ private:
   Configuration *config;              ///< pointer to configuration class
   Logs *log;                          ///< pointer to log class
   Camera *cam;                        ///< pointer to camera class
+  wifi_ps_type_t AppliedPowerSave;    ///< Wi-Fi power-save mode last applied
+
+  wifi_ps_type_t GetWantedPowerSave();
 
 public:
   WiFiMngt(Configuration*, Logs*, Camera*);
@@ -96,6 +99,7 @@ public:
   void WiFiReconnect();
   void SetWifiEvents();
   void WiFiStaConnect();
+  void ApplyRadioPower(bool);
   void SyncNtpTime();
 
   void ScanWiFiNetwork();

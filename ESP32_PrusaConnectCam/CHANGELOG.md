@@ -17,6 +17,41 @@ Version format: `1.1.2-xiao-ov5640.N`, where `1.1.2` is the upstream base and
 
 ---
 
+## 1.1.2-xiao-ov5640.45 — 2026-12-22
+
+### Changed — run cooler inside the enclosed printer
+- On .44 the camera reached an MCU temperature of 95-98 °C after about 5 hours
+  inside the closed CORE One (10 s upload interval, Wi-Fi RSSI about -33 dBm,
+  TX power 20 dBm). When it is that hot the picture goes hazy and purple, with
+  dotted vertical lines. This release cuts the heat the ESP32-S3 makes itself.
+  It does not touch the image settings. How much cooler it runs has not been
+  measured yet.
+- Three independent switches in a new POWER / HEAT CFG block in `mcu_cfg.h`.
+  Set any of them to `false` to get the .44 behaviour back:
+  - `WIFI_MODEM_SLEEP` (true): Wi-Fi modem sleep (`WIFI_PS_MIN_MODEM`) instead
+    of keeping the receiver on all the time (`WIFI_PS_NONE`, set upstream in
+    July 2024 with the commit "disable WiFi sleep", no reason given). Modem
+    sleep is used only in client-only mode; it stays off while the service AP
+    is up (its clients need the radio awake), while the live stream runs
+    (full throughput) and during a firmware update. The stream switches it off
+    and back on at once; the other cases are checked every `TASK_WIFI` (28 s).
+    Expect the web page to answer a little more slowly. Uploads to Prusa Connect
+    may take slightly longer per photo.
+  - `WIFI_TX_POWER_LIMIT` (true) + `WIFI_TX_POWER_LEVEL` (`WIFI_POWER_11dBm`):
+    transmit power capped at 11 dBm, about 9 dB below the default. With the
+    access point received at about -33 dBm there is still plenty of margin.
+    Re-applied after every connect and re-checked every 28 s. The web page's
+    "TX power" field shows the value in use.
+  - `CPU_FREQ_LIMIT` (true) + `CPU_FREQ_MHZ` (160): CPU clock 160 MHz instead
+    of the board's 240 MHz, set at the start of `setup()`. The camera clock,
+    the JPEG encoding in the sensor, the SD card and the PSRAM do not depend on
+    it. TLS uploads and software zoom (JPEG decode + re-encode) take
+    proportionally longer. The boot log line "Cpu Freq" shows the clock.
+- The `esp_wifi_set_ps(WIFI_PS_NONE)` and `WiFi.setSleep(false)` calls in
+  `wifi_mngt.cpp` are replaced by `ApplyRadioPower()`.
+- Not included: the upstream 1.1.4 fixes (20 s photo send timeout, camera init
+  retry).
+
 ## 1.1.2-xiao-ov5640.44 — 2026-12-13
 
 ### Fixed — timelapse AVI had no index (VLC asked to build one before seeking)
