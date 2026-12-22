@@ -1339,7 +1339,11 @@ function camLoad() {
 	xhr.send();
 }
 
+var tlTimer = null;
 function tlStatus() {
+	/* one timer only: also called after Start/Stop. Stops when another page is shown */
+	clearTimeout(tlTimer);
+	if (!document.getElementById('tl_status')) { return; }
 	var xhr = new XMLHttpRequest();
 	xhr.onreadystatechange = function() {
 		if (xhr.readyState == 4 && xhr.status == 200) {
@@ -1349,6 +1353,7 @@ function tlStatus() {
 	};
 	xhr.open('GET', '/tl_video?status', true);
 	xhr.send();
+	tlTimer = setTimeout(tlStatus, 10000);
 }
 
 function plStatus() {

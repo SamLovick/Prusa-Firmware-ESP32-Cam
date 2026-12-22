@@ -17,6 +17,15 @@ Version format: `1.1.2-xiao-ov5640.N`, where `1.1.2` is the upstream base and
 
 ---
 
+## 1.1.2-xiao-ov5640.48 — 2026-12-22
+
+### Fixed — timelapse frame count on the web page did not update
+- The count was only read when the page loaded, so a page opened just after a
+  restart kept showing 0 frames while the recording was running. It is now
+  refreshed every 10 s while that page is open, like the printer status.
+
+---
+
 ## 1.1.2-xiao-ov5640.47 — 2026-12-22
 
 ### Changed — OV5640 black level corrected on every frame
