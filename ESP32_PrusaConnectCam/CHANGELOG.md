@@ -17,6 +17,27 @@ Version format: `1.1.2-xiao-ov5640.N`, where `1.1.2` is the upstream base and
 
 ---
 
+## 1.1.2-xiao-ov5640.47 — 2026-12-22
+
+### Changed — OV5640 black level corrected on every frame
+- The picture could turn to a purple haze (darkest areas about 60 of 255), seen
+  right after an autofocus command at a steady temperature, or be crushed to
+  black after a restart. The suspected cause is that the sensor keeps its last
+  black level correction (register 0x4005 default 0x18, "normal freeze").
+- 0x4005 is now 0x1A (always update), as in the Linux driver. Not yet confirmed
+  on the camera. Switch: `CAMERA_OV5640_BLC_ALWAYS_UPDATE`. The log shows the
+  register before and after.
+
+### Fixed — detailed photos were dropped
+- The camera driver allocates width x height / 5 bytes for a photo and drops
+  anything larger: 384,000 bytes at 1600x1200. On .45 photos grew to 380 KB and
+  then every capture failed ("Camera capture failed!").
+- The driver is now started with a larger frame size, which only sets the buffer:
+  983,040 bytes from 1600x1200 up, 384,000 bytes below that. The selected frame
+  size is applied straight after. Switch: `CAMERA_LARGE_JPEG_BUFFER`.
+
+---
+
 ## 1.1.2-xiao-ov5640.46 — 2026-12-22
 
 ### Fixed — camera could crash while sending `/saved-photo.jpg`

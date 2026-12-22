@@ -151,7 +151,7 @@ void Camera::InitCameraModule() {
     CAMERA_GRAB_LATEST     - Except when 1 frame buffer is used, queue will always contain the last 'fb_count' frames
   */
 
-  CameraConfig.frame_size = TFrameSize;             /* FRAMESIZE_ + QVGA|CIF|VGA|SVGA|XGA|SXGA|UXGA */
+  CameraConfig.frame_size = GetInitFrameSize();     /* sets the photo buffer size; ApplyCameraCfg() then selects TFrameSize */
   CameraConfig.jpeg_quality = PhotoQuality;         /* 10-63 lower number means higher quality */
   CameraConfig.fb_count = 1;                        /* picture frame buffer alocation */
   CameraConfig.grab_mode = CAMERA_GRAB_LATEST;      /* CAMERA_GRAB_WHEN_EMPTY or CAMERA_GRAB_LATEST */
@@ -176,6 +176,49 @@ void Camera::InitCameraModule() {
     log->AddEvent(LogLevel_Warning, F("Reset ESP32-cam!"));
     ESP.restart();
   } 
+}
+
+/**
+   @brief Frame size used to initialise the camera driver. The driver allocates
+          width * height / 5 bytes for a JPEG photo and drops every photo that
+          is larger (384000 bytes at UXGA), so start it with a larger frame size
+          than the selected one. ApplyCameraCfg() then sets the selected size;
+          the buffer stays. SXGA and below use the UXGA buffer, to leave enough
+          PSRAM for the digital zoom to decode at full resolution.
+   @param none
+   @return framesize_t - frame size for esp_camera_init()
+*/
+framesize_t Camera::GetInitFrameSize() {
+#if (true == ENABLE_PSRAM) && (true == CAMERA_LARGE_JPEG_BUFFER)
+  if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) > CAMERA_LARGE_JPEG_MIN_PSRAM) {
+    const framesize_t large = (TFrameSize <= FRAMESIZE_SXGA) ? FRAMESIZE_UXGA : FRAMESIZE_QSXGA;
+    if (large > TFrameSize) {
+      return large;
+    }
+  }
+#endif
+  return TFrameSize;
+}
+
+/**
+   @brief Let the OV5640 correct its black level on every frame. By default it
+          keeps the last correction ("normal freeze"), so the blacks can drift
+          to a purple haze or be crushed. Same setting as the Linux driver.
+          No-op for other sensors.
+   @param none
+   @return none
+*/
+void Camera::ApplyBlackLevelUpdate() {
+#if (true == CAMERA_OV5640_BLC_ALWAYS_UPDATE)
+  if (sensor == NULL || sensor->id.PID != OV5640_PID || sensor->set_reg == NULL || sensor->get_reg == NULL) {
+    return;
+  }
+  const int before = sensor->get_reg(sensor, OV5640_REG_BLC_CTRL05, 0xFF);
+  sensor->set_reg(sensor, OV5640_REG_BLC_CTRL05, 0xFF, OV5640_BLC_ALWAYS_UPDATE);
+  const int after = sensor->get_reg(sensor, OV5640_REG_BLC_CTRL05, 0xFF);
+  log->AddEvent((OV5640_BLC_ALWAYS_UPDATE == after) ? LogLevel_Info : LogLevel_Warning,
+                "Black level update, reg 0x4005: " + String(before) + " -> " + String(after));
+#endif
 }
 
 /**
@@ -344,6 +387,7 @@ void Camera::ApplyCameraCfg() {
      resets ISP state (white balance etc.), so all the settings below are then
      applied on top of the final window - otherwise a zoom leaves a colour cast. */
   ApplyZoomWindow();
+  ApplyBlackLevelUpdate();
 
   /* Brightness/contrast/saturation: the driver only exposes -2..2 (very coarse).
      Call it first with a rough mapping so the OV5640 SDE block stays enabled,

@@ -30,11 +30,16 @@
    firmware. Track local modifications with FW_VARIANT_VERSION and CHANGELOG.md. */
 #define SW_VERSION                  "1.1.2"                 ///< upstream base SW version (from GitHub)
 #define FW_VARIANT                  "XIAO ESP32-S3 + OV5640" ///< hardware/feature variant name
-#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.46"  ///< variant version - bump on every change, see CHANGELOG.md
+#define FW_VARIANT_VERSION          "1.1.2-xiao-ov5640.47"  ///< variant version - bump on every change, see CHANGELOG.md
 #define SW_BUILD                    __DATE__ " " __TIME__   ///< build number
 #define CONSOLE_VERBOSE_DEBUG       false                   ///< enable/disable verbose debug log level for console
 #define DEVICE_HOSTNAME             "Prusa-ESP32cam"        ///< device hostname
 #define CAMERA_MAX_FAIL_CAPTURE     10                      ///< maximum count for failed capture
+#define CAMERA_LARGE_JPEG_BUFFER    true                    ///< larger photo buffer than the driver default (width * height / 5 bytes), so detailed photos are not dropped
+#define CAMERA_LARGE_JPEG_MIN_PSRAM (3 * 1024 * 1024)       ///< use the larger buffer only with a free PSRAM block above this [bytes]
+#define CAMERA_OV5640_BLC_ALWAYS_UPDATE true                ///< OV5640: correct the black level on every frame. false = sensor default (keep the last correction)
+#define OV5640_REG_BLC_CTRL05       0x4005                  ///< OV5640 black level control register
+#define OV5640_BLC_ALWAYS_UPDATE    0x1A                    ///< default 0x18, bit 1 = always update
 
 /* ------------ PRUSA BACKEND CFG  --------------*/
 #define HOST_URL_CAM_PATH           "/c/snapshot"           ///< path for sending photo to prusa connect

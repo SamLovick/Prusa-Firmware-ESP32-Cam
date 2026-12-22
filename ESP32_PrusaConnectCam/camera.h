@@ -88,6 +88,8 @@ private:
   Logs *log;                                ///< pointer to Logs object
 
   void InitCameraModule();
+  framesize_t GetInitFrameSize();
+  void ApplyBlackLevelUpdate();
   void InitAutofocus();
   void ApplySoftwareZoom();
   void LoadPtzFromNvs();
